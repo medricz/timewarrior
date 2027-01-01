@@ -45,6 +45,21 @@ void testParseOpenRange (
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+void testParseStart (
+  UnitTest& t,
+  const std::string& input,
+  const time_t expected)
+{
+  std::string label = std::string ("DatetimeParser::parse_range (\"") + input + "\") --> start";
+
+  DatetimeParser iso;
+
+  auto range = iso.parse_range (input);
+
+  t.is (static_cast <size_t> (range.start.toEpoch ()), static_cast <size_t> (expected), label);
+}
+
+////////////////////////////////////////////////////////////////////////////////
 void testParseClosedRange (
   UnitTest& t,
   const std::string& input)
@@ -101,7 +116,7 @@ void testParseError (
 ////////////////////////////////////////////////////////////////////////////////
 int main (int, char**)
 {
-  UnitTest t (361);
+  UnitTest t (376);
 
   // Determine local and UTC time.
   time_t now = time (nullptr);
@@ -596,6 +611,32 @@ int main (int, char**)
   Datetime::standaloneTimeEnabled = false;
   testParseError (t, "235959");
   Datetime::standaloneTimeEnabled = true;
+
+  // The offset is used, also if it is zero, has no colon, or comes after a fraction of a second.
+  // In UTC, a missing offset would not be noticed.
+  setenv ("TZ", "JST-9", 1);
+  tzset ();
+  time_t utc6_hms = utc6 + hms;
+  time_t local6_hms = utc6_hms - 9 * 3600;
+  testParseStart (t, "2013-12-06T12:34:56+00:00", utc6_hms);
+  testParseStart (t, "2013-12-06T12:34:56-00:00", utc6_hms);
+  testParseStart (t, "2013-12-06T12:34:56+00", utc6_hms);
+  testParseStart (t, "2013-12-06T12:34:56+0000", utc6_hms);
+  testParseStart (t, "2013-12-06T12:34:56+0130", utc6_hms - 5400);
+  testParseStart (t, "2013-12-06T12:34:56-0130", utc6_hms + 5400);
+  testParseStart (t, "2013-12-06T12:34:56.789Z", utc6_hms);
+  testParseStart (t, "2013-12-06T12:34:56.789+00:00", utc6_hms);
+  testParseStart (t, "2013-12-06T12:34:56.789+01:00", utc6_hms - 3600);
+  testParseStart (t, "20131206T123456+0000", utc6_hms);
+  testParseStart (t, "20131206T123456+01:30", utc6_hms - 5400);
+
+  // Without a 'Z' or a valid offset after it, a fraction is not read.
+  testParseStart (t, "2013-12-06T12:34:56", local6_hms);
+  testParseStart (t, "2013-12-06T12:34:56.789", local6_hms);
+  testParseStart (t, "2013-12-06T12:34:56.789+13:00", local6_hms);
+
+  // Without a date, the colons have to match.
+  testParseError (t, "12:34:56+0100");
 
   // Weekdays and month names can no longer be followed by ':' or '='.
   testParseClosedRange(t, "jan");

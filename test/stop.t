@@ -247,6 +247,22 @@ class TestStop(TestCase):
         # If trying to stop an older interval, check that modify was suggested.
         self.assertIn("modify", err)
 
+    def test_stop_and_range_read_the_same_time_zone(self):
+        """Verify start, stop and a range read a date with an offset as the same time"""
+        self.t.env["TZ"] = "EST5"
+
+        for end in ("15:00:00+00:00", "15:00:00+0000", "15:00:00.123Z", "20:30:00+0530"):
+            self.t("start 2026-12-01T10:00:00+00:00")
+            self.t("stop 2026-12-01T{}".format(end))
+
+            j = self.t.export("2026-12-01T10:00:00+00:00 - 2026-12-01T{}".format(end))
+
+            self.assertEqual(len(j), 1, end)
+            self.assertEqual(j[0]["start"], "20261201T100000Z")
+            self.assertEqual(j[0]["end"], "20261201T150000Z", end)
+
+            self.t("delete @1 :yes")
+
 
 if __name__ == "__main__":
     from simpletap import TAPTestRunner
